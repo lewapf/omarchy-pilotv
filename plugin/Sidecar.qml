@@ -10,7 +10,7 @@ Item {
   id: root
   visible: false
 
-  property string sidecarPath: "~/projects/pilotv-omarchy/sidecar/index.js"
+  property string projectRoot: "~/Projects/pilotv-omarchy"
   readonly property string home: Quickshell.env("HOME") || ""
 
   // "setup" | "discovering" | "pairing" | "connecting" | "connected" | "reconnecting" | "error"
@@ -28,7 +28,7 @@ Item {
     return p
   }
 
-  readonly property string resolvedSidecarPath: resolvePath(root.sidecarPath)
+  readonly property string resolvedSidecarPath: resolvePath(root.projectRoot) + "/sidecar/index.js"
 
   // Mirrors has_cert()'s sanitizing in src-tauri/src/lib.rs so both sides
   // agree on where a given TV's paired cert lives.

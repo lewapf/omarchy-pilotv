@@ -21,7 +21,7 @@ Panel {
 
   Sidecar {
     id: remote
-    sidecarPath: root.setting("sidecarPath", "~/projects/pilotv-omarchy/sidecar/index.js")
+    projectRoot: root.setting("projectRoot", "~/Projects/pilotv-omarchy")
   }
 
   readonly property bool isConnected: remote.phase === "connected"
@@ -87,6 +87,10 @@ Panel {
   onOpenedChanged: {
     if (opened) {
       cursorActive = false
+      if (remote.phase === "setup") {
+        if (remote.lastIp) remote.connectFlow(remote.lastIp)
+        else remote.discover()
+      }
     }
   }
 
@@ -139,9 +143,12 @@ Panel {
         spacing: Style.space(10)
 
         // ---------- Hero ----------
+        // Hidden once connected: the IP already shows inline with Disconnect
+        // at the bottom of the remote controls, so this would just double it.
         Item {
           width: parent.width
           implicitHeight: heroIcon.implicitHeight
+          visible: !root.isConnected
 
           Text {
             id: heroIcon
@@ -167,7 +174,7 @@ Panel {
           }
         }
 
-        PanelSeparator { foreground: root.bar.foreground }
+        PanelSeparator { foreground: root.bar.foreground; visible: !root.isConnected }
 
         // ---------- Setup: IP entry + discovery ----------
         Column {
@@ -313,79 +320,91 @@ Panel {
 
           readonly property real btnSize: Style.space(30)
           readonly property real colWidth: (width - Style.space(4) * 2) / 3
+          readonly property real colWidth4: (width - Style.space(4) * 3) / 4
 
-          // Every non-dpad control lives in this one 3-column grid — back,
-          // home, power, volume, playback, and utility all share the same
-          // cell size instead of each row inventing its own width formula.
-          // That uniformity is what reads as "widget" rather than a strip
-          // of remote buttons bolted together.
+          // Two 4-column strips (power/volume above, media below) sandwich
+          // the 3-column d-pad; the d-pad's corner cells carry home,
+          // settings, back, info — text-label buttons, same treatment as
+          // the Marantz panel's setup-menu d-pad.
           Grid {
             width: parent.width
-            columns: 3
+            columns: 4
             rowSpacing: Style.space(4)
             columnSpacing: Style.space(4)
 
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰁍"; onClicked: remote.sendKey("KEYCODE_BACK") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰋜"; onClicked: remote.sendKey("KEYCODE_HOME") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰐥"; foreground: "#e06c75"; onClicked: remote.sendKey("KEYCODE_POWER") }
-
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰝞"; onClicked: remote.sendKey("KEYCODE_VOLUME_DOWN") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰝟"; onClicked: remote.sendKey("KEYCODE_MUTE") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰝝"; onClicked: remote.sendKey("KEYCODE_VOLUME_UP") }
+            RemoteButton { width: remoteControls.colWidth4; text: "PWR"; foreground: "#e06c75"; onClicked: remote.sendKey("KEYCODE_POWER") }
+            RemoteButton { width: remoteControls.colWidth4; text: "VOL-"; onClicked: remote.sendKey("KEYCODE_VOLUME_DOWN") }
+            RemoteButton { width: remoteControls.colWidth4; text: "MUTE"; onClicked: remote.sendKey("KEYCODE_MUTE") }
+            RemoteButton { width: remoteControls.colWidth4; text: "VOL+"; onClicked: remote.sendKey("KEYCODE_VOLUME_UP") }
           }
 
-          // Same column width as every other grid here — a dpad sized to
-          // its own small square block left visible gutters on both sides
-          // once the rest of the panel was full-width.
           Grid {
             width: parent.width
             columns: 3
             rowSpacing: Style.space(4)
             columnSpacing: Style.space(4)
 
-            Item { width: remoteControls.colWidth; height: remoteControls.btnSize }
-            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; iconText: "󰅃"; onClicked: remote.sendKey("KEYCODE_DPAD_UP") }
-            Item { width: remoteControls.colWidth; height: remoteControls.btnSize }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "HOME"; onClicked: remote.sendKey("KEYCODE_HOME") }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "UP"; onClicked: remote.sendKey("KEYCODE_DPAD_UP") }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "SET"; onClicked: remote.sendKey("KEYCODE_SETTINGS") }
 
-            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; iconText: "󰅁"; onClicked: remote.sendKey("KEYCODE_DPAD_LEFT") }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "LEFT"; onClicked: remote.sendKey("KEYCODE_DPAD_LEFT") }
             RemoteButton {
               width: remoteControls.colWidth; height: remoteControls.btnSize
               text: "OK"; selected: true
               onClicked: remote.sendKey("KEYCODE_DPAD_CENTER")
             }
-            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; iconText: "󰅂"; onClicked: remote.sendKey("KEYCODE_DPAD_RIGHT") }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "RIGHT"; onClicked: remote.sendKey("KEYCODE_DPAD_RIGHT") }
 
-            Item { width: remoteControls.colWidth; height: remoteControls.btnSize }
-            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; iconText: "󰅀"; onClicked: remote.sendKey("KEYCODE_DPAD_DOWN") }
-            Item { width: remoteControls.colWidth; height: remoteControls.btnSize }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "BACK"; onClicked: remote.sendKey("KEYCODE_BACK") }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "DOWN"; onClicked: remote.sendKey("KEYCODE_DPAD_DOWN") }
+            RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "INFO"; onClicked: remote.sendKey("KEYCODE_INFO") }
           }
 
           Grid {
             width: parent.width
-            columns: 3
+            columns: 4
             rowSpacing: Style.space(4)
             columnSpacing: Style.space(4)
 
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰑟"; onClicked: remote.sendKey("KEYCODE_MEDIA_REWIND") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰐎"; onClicked: remote.sendKey("KEYCODE_MEDIA_PLAY_PAUSE") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰈑"; onClicked: remote.sendKey("KEYCODE_MEDIA_FAST_FORWARD") }
-
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰒓"; onClicked: remote.sendKey("KEYCODE_SETTINGS") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰅞"; onClicked: remote.sendKey("KEYCODE_CAPTIONS") }
-            RemoteButton { width: remoteControls.colWidth; iconText: "󰋼"; onClicked: remote.sendKey("KEYCODE_INFO") }
+            RemoteButton { width: remoteControls.colWidth4; text: "RW"; onClicked: remote.sendKey("KEYCODE_MEDIA_REWIND") }
+            RemoteButton { width: remoteControls.colWidth4; text: "PLAY"; onClicked: remote.sendKey("KEYCODE_MEDIA_PLAY_PAUSE") }
+            RemoteButton { width: remoteControls.colWidth4; text: "FF"; onClicked: remote.sendKey("KEYCODE_MEDIA_FAST_FORWARD") }
+            RemoteButton { width: remoteControls.colWidth4; text: "CC"; onClicked: remote.sendKey("KEYCODE_CAPTIONS") }
           }
 
           Row {
             width: parent.width
             spacing: Style.space(4)
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; iconText: "󰗃"; onClicked: remote.launchApp("https://www.youtube.com/") }
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; iconText: "󰝆"; onClicked: remote.launchApp("https://www.netflix.com/title") }
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; iconText: "󱜅"; onClicked: remote.launchApp("https://www.primevideo.com") }
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; iconText: "󰓇"; onClicked: remote.launchApp("https://open.spotify.com") }
+            RemoteButton { width: (parent.width - parent.spacing) / 2; text: "CH-"; onClicked: remote.sendKey("KEYCODE_CHANNEL_DOWN") }
+            RemoteButton { width: (parent.width - parent.spacing) / 2; text: "CH+"; onClicked: remote.sendKey("KEYCODE_CHANNEL_UP") }
           }
 
+          Grid {
+            width: parent.width
+            columns: 4
+            rowSpacing: Style.space(4)
+            columnSpacing: Style.space(4)
+
+            RemoteButton { width: remoteControls.colWidth4; text: "RED"; foreground: "#e06c75"; onClicked: remote.sendKey("KEYCODE_PROG_RED") }
+            RemoteButton { width: remoteControls.colWidth4; text: "GREEN"; foreground: "#98c379"; onClicked: remote.sendKey("KEYCODE_PROG_GREEN") }
+            RemoteButton { width: remoteControls.colWidth4; text: "YELLOW"; foreground: "#e5c07b"; onClicked: remote.sendKey("KEYCODE_PROG_YELLOW") }
+            RemoteButton { width: remoteControls.colWidth4; text: "BLUE"; foreground: "#61afef"; onClicked: remote.sendKey("KEYCODE_PROG_BLUE") }
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(4)
+            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "YOUTUBE"; onClicked: remote.launchApp("https://www.youtube.com/") }
+            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "NETFLIX"; onClicked: remote.launchApp("https://www.netflix.com/title") }
+            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "PRIME"; onClicked: remote.launchApp("https://www.primevideo.com") }
+            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "SPOTIFY"; onClicked: remote.launchApp("https://open.spotify.com") }
+          }
+
+          PanelSeparator { foreground: root.bar.foreground }
+
           Text {
-            text: "Disconnect"
+            text: remote.ip + "  ·  Disconnect"
             color: Qt.darker(root.bar.foreground, 1.4)
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption
@@ -407,7 +426,6 @@ Panel {
   // no permanent border, just hover/press feedback, to stay thin like the
   // weather panel's typography-driven look instead of a heavy button grid.
   component RemoteButton: Button {
-    iconSize: Style.font.body
     fontSize: Style.font.caption
     foreground: root.bar.foreground
     fontFamily: root.bar.fontFamily
@@ -415,7 +433,7 @@ Panel {
   }
 
   component AppChip: Button {
-    iconSize: Style.font.title
+    fontSize: Style.font.caption
     foreground: root.bar.foreground
     fontFamily: root.bar.fontFamily
     bordered: false

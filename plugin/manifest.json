@@ -18,15 +18,15 @@
     "aliases": ["pilotv", "tv-remote", "androidtv"],
     "allowMultiple": false,
     "defaults": {
-      "sidecarPath": "~/projects/pilotv-omarchy/sidecar/index.js"
+      "projectRoot": "~/Projects/pilotv-omarchy"
     },
     "schema": [
       {
-        "key": "sidecarPath",
+        "key": "projectRoot",
         "type": "path",
-        "label": "Sidecar script path",
-        "defaultValue": "~/projects/pilotv-omarchy/sidecar/index.js",
-        "description": "Path to PiloTV's sidecar/index.js (the androidtv-remote CLI wrapper). Requires system node on PATH."
+        "label": "pilotv-omarchy project root",
+        "defaultValue": "~/Projects/pilotv-omarchy",
+        "description": "Path to the pilotv-omarchy checkout. PiloTV runs <root>/sidecar/index.js (the androidtv-remote CLI wrapper). Requires system node on PATH."
       }
     ]
   }
