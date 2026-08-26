@@ -15,6 +15,30 @@ D-pad, playback, volume, and an app launcher, all from a bar popup.
 - Node.js on `PATH` — PiloTV shells out to a small Node CLI (`sidecar/index.js`) that speaks the Android TV Remote v2 protocol
 - A TV or Android/Google TV device on the same network with **Settings → Remote control → Enable pairing** (naming varies by device) turned on
 
+### What the sidecar pulls from npm
+
+`sidecar/package.json` has two direct dependencies, installed with `npm install`
+(not vendored into the repo):
+
+| Package | What it's for |
+|---|---|
+| [`androidtv-remote`](https://www.npmjs.com/package/androidtv-remote) | Android TV Remote v2 protocol client — pairing handshake, TLS session, key/app-link sends |
+| [`bonjour-service`](https://www.npmjs.com/package/bonjour-service) | mDNS/Bonjour client used for the Scan for TVs discovery |
+
+Both pull in their own transitive dependencies (18 packages total under
+`sidecar/node_modules` at time of writing); `npm ls` from `sidecar/` shows the
+full tree. Nothing here needs a build step or native compilation — `npm
+install` is the only setup command.
+
+**`npm audit` currently reports 3 unpatched advisories (2 high, 1 critical),
+no fix available**, in `node-forge` and `protobufjs` — both pulled in
+transitively by `androidtv-remote`, which is unmaintained upstream. They're
+in the TLS/protobuf plumbing of the pairing and session protocol, not
+reachable from untrusted input over the network beyond what talking to your
+own paired TV already implies. Worth knowing before you install; run `npm
+audit` yourself in `sidecar/` to see current details, since advisory status
+can change.
+
 ## Install
 
 ```bash
