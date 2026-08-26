@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "pilotv",
+  "id": "io.github.lewapf.pilotv",
   "name": "PiloTV",
   "version": "0.1.0",
   "author": "Pawel Furman",
@@ -16,18 +16,6 @@
     "description": "Pair, discover, and drive an Android TV — D-pad, playback, volume, and app launcher in one bar popup.",
     "category": "Utilities",
     "aliases": ["pilotv", "tv-remote", "androidtv"],
-    "allowMultiple": false,
-    "defaults": {
-      "projectRoot": "~/Projects/pilotv-omarchy"
-    },
-    "schema": [
-      {
-        "key": "projectRoot",
-        "type": "path",
-        "label": "pilotv-omarchy project root",
-        "defaultValue": "~/Projects/pilotv-omarchy",
-        "description": "Path to the pilotv-omarchy checkout. PiloTV runs <root>/sidecar/index.js (the androidtv-remote CLI wrapper). Requires system node on PATH."
-      }
-    ]
+    "allowMultiple": false
   }
 }

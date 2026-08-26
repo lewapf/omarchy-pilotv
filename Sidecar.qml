@@ -2,16 +2,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Owns the `atv-remote` child processes and the connection state machine.
-// This is a straight port of src-tauri/src/lib.rs + dist/app.js's connectFlow:
-// the sidecar's line-based stdin/stdout protocol is unchanged, only the host
-// spawning it moved from Rust to Quickshell's Process element.
+// Owns the sidecar child processes (sidecar/index.js) and the connection
+// state machine. Talks to it over a line-based stdin/stdout protocol.
 Item {
   id: root
   visible: false
 
-  property string projectRoot: "~/Projects/pilotv-omarchy"
   readonly property string home: Quickshell.env("HOME") || ""
+  readonly property string resolvedSidecarPath: String(Qt.resolvedUrl("sidecar/index.js")).replace(/^file:\/\//, "")
 
   // "setup" | "discovering" | "pairing" | "connecting" | "connected" | "reconnecting" | "error"
   property string phase: "setup"
@@ -23,15 +21,6 @@ Item {
   property bool keepAlive: false
   property bool tvPowered: false
 
-  function resolvePath(p) {
-    if (p && p.indexOf("~") === 0) return root.home + p.substring(1)
-    return p
-  }
-
-  readonly property string resolvedSidecarPath: resolvePath(root.projectRoot) + "/sidecar/index.js"
-
-  // Mirrors has_cert()'s sanitizing in src-tauri/src/lib.rs so both sides
-  // agree on where a given TV's paired cert lives.
   function safeIp(value) {
     return String(value || "").replace(/[^A-Za-z0-9.-]/g, "_")
   }
@@ -61,7 +50,7 @@ Item {
     lastIpFile.setText(value + "\n")
   }
 
-  // ---------- Discovery: `atv-remote discover` ----------
+  // ---------- Discovery: `sidecar/index.js discover` ----------
 
   Process {
     id: discoverProc
@@ -96,7 +85,7 @@ Item {
     discoverProc.running = true
   }
 
-  // ---------- Cert check: mirrors has_cert() ----------
+  // ---------- Cert check ----------
 
   Process {
     id: certCheckProc
@@ -130,7 +119,7 @@ Item {
     }
   }
 
-  // ---------- Pairing: `atv-remote pair <ip>` ----------
+  // ---------- Pairing: `sidecar/index.js pair <ip>` ----------
 
   Process {
     id: pairProc
@@ -177,9 +166,8 @@ Item {
     root.phase = "setup"
   }
 
-  // ---------- Session: `atv-remote session <ip>` ----------
-  // Long-lived, respawned on death while keepAlive holds — mirrors
-  // supervise_session() in src-tauri/src/lib.rs.
+  // ---------- Session: `sidecar/index.js session <ip>` ----------
+  // Long-lived, respawned on death while keepAlive holds.
 
   Process {
     id: sessionProc

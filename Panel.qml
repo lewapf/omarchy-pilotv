@@ -5,23 +5,15 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 
-// Bar icon + popup, following the same shape as the other first-party
-// bar-widget panels (see panels/power/Panel.qml). All TV protocol logic
-// lives in the sibling Sidecar item; this file is presentation only.
+// Bar icon + popup. All TV protocol logic lives in the sibling Sidecar
+// item; this file is presentation only.
 Panel {
   id: root
   moduleName: "pilotv"
   ipcTarget: "pilotv"
 
-  property var settings: ({})
-  function setting(name, fallback) {
-    var value = settings ? settings[name] : undefined
-    return value === undefined || value === null ? fallback : value
-  }
-
   Sidecar {
     id: remote
-    projectRoot: root.setting("projectRoot", "~/Projects/pilotv-omarchy")
   }
 
   readonly property bool isConnected: remote.phase === "connected"
@@ -38,8 +30,7 @@ Panel {
     }
   }
 
-  // Maps the same physical keys dist/app.js's KEY_MAP used, so a keyboard
-  // still works as a remote once this panel is open and connected.
+  // Lets a physical keyboard act as a remote once this panel is open and connected.
   function sendMappedKey(event) {
     var map = {}
     map[Qt.Key_Up] = "KEYCODE_DPAD_UP"
@@ -74,9 +65,8 @@ Panel {
     pinField.text = ""
   }
 
-  // Button.qml's text has no elide/wrap of its own (see Ui/Button.qml) — a
-  // long mDNS-advertised TV name would render past the button's fixed
-  // width instead of stopping at it, so truncate before it ever gets there.
+  // Button text has no elide/wrap of its own, so truncate a long
+  // mDNS-advertised TV name before it overflows the button.
   function discoveredLabel(name, ip) {
     var n = String(name || ip || "")
     var max = 20
@@ -322,10 +312,8 @@ Panel {
           readonly property real colWidth: (width - Style.space(4) * 2) / 3
           readonly property real colWidth4: (width - Style.space(4) * 3) / 4
 
-          // Two 4-column strips (power/volume above, media below) sandwich
-          // the 3-column d-pad; the d-pad's corner cells carry home,
-          // settings, back, info — text-label buttons, same treatment as
-          // the Marantz panel's setup-menu d-pad.
+          // Two 4-column strips (power/volume, media) sandwich the 3-column
+          // d-pad; the d-pad's corners carry home/settings/back/info.
           Grid {
             width: parent.width
             columns: 4
@@ -422,9 +410,8 @@ Panel {
     }
   }
 
-  // Small flat icon/text button shared by the D-pad and control rows —
-  // no permanent border, just hover/press feedback, to stay thin like the
-  // weather panel's typography-driven look instead of a heavy button grid.
+  // Flat icon/text button shared by the D-pad and control rows: no
+  // permanent border, just hover/press feedback.
   component RemoteButton: Button {
     fontSize: Style.font.caption
     foreground: root.bar.foreground

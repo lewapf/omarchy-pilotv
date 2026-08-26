@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // PiloTV sidecar — wraps `androidtv-remote` (Android TV Remote v2 protocol).
 // CLI: index.js <pair|session|discover> <ip> [arg]
-// Talks to the Rust host over stdin/stdout, one command/marker per line.
+// Talks to the QML host over stdin/stdout, one command/marker per line.
 
 const fs = require("fs");
 const os = require("os");
@@ -92,7 +92,7 @@ async function cmdPair(ip) {
   });
 
   // The lib's own `.start()` promise isn't reliably resolved on pairing success,
-  // so poll remoteManager readiness instead (mirrors upstream project's approach).
+  // so poll remoteManager readiness instead.
   const pollForSuccess = () =>
     new Promise((resolve, reject) => {
       const timer = setInterval(() => {
