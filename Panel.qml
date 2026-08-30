@@ -17,6 +17,10 @@ Panel {
   }
 
   readonly property bool isConnected: remote.phase === "connected"
+  // Remote layout renders as soon as a session is being established, not just
+  // once it's live — sendKey/launchApp on Sidecar already no-op until
+  // "connected", so showing the buttons early is inert, just less jarring.
+  readonly property bool showRemote: root.isConnected || remote.phase === "connecting" || remote.phase === "reconnecting"
 
   function statusText() {
     switch (remote.phase) {
@@ -138,7 +142,7 @@ Panel {
         Item {
           width: parent.width
           implicitHeight: heroIcon.implicitHeight
-          visible: !root.isConnected
+          visible: !root.showRemote
 
           Text {
             id: heroIcon
@@ -164,7 +168,7 @@ Panel {
           }
         }
 
-        PanelSeparator { foreground: root.bar.foreground; visible: !root.isConnected }
+        PanelSeparator { foreground: root.bar.foreground; visible: !root.showRemote }
 
         // ---------- Setup: IP entry + discovery ----------
         Column {
@@ -306,7 +310,7 @@ Panel {
           id: remoteControls
           width: parent.width
           spacing: Style.space(8)
-          visible: root.isConnected
+          visible: root.showRemote
 
           readonly property real btnSize: Style.space(30)
           readonly property real colWidth: (width - Style.space(4) * 2) / 3
