@@ -59,6 +59,81 @@ Panel {
     return true
   }
 
+  // Friendly names for the packages the TV reports as foreground app.
+  function appLabel(pkg) {
+    var known = {
+      "com.google.android.youtube.tv": "YouTube",
+      "com.google.android.youtube.tvkids": "YouTube Kids",
+      "org.smarttube.stable": "SmartTube",
+      "org.smarttube.beta": "SmartTube",
+      "com.netflix.ninja": "Netflix",
+      "com.amazon.amazonvideo.livingroom": "Prime Video",
+      "com.spotify.tv.android": "Spotify",
+      "com.disney.disneyplus": "Disney+",
+      "com.google.android.apps.tv.launcherx": "Home",
+      "com.google.android.tvlauncher": "Home",
+      "com.android.vending": "Play Store",
+      "com.plexapp.android": "Plex",
+      "org.xbmc.kodi": "Kodi"
+    }
+    if (!pkg) return ""
+    if (known[pkg]) return known[pkg]
+    var tail = pkg.split(".").pop()
+    return tail.charAt(0).toUpperCase() + tail.slice(1)
+  }
+
+  function nowPlayingText() {
+    var bits = []
+    var app = root.appLabel(remote.currentApp)
+    if (app) bits.push(app)
+    if (remote.volumeMuted) bits.push("Muted")
+    else if (remote.volumeLevel >= 0) bits.push("Vol " + remote.volumeLevel + (remote.volumeMax > 0 && remote.volumeMax !== 100 ? "/" + remote.volumeMax : ""))
+    return bits.join("  ·  ")
+  }
+
+  // The key that jumped into the box (/ or t) still gets delivered to it;
+  // swallow that one character.
+  property string typeSwallow: ""
+
+  function focusTyping(viaKey) {
+    if (!root.isConnected) return
+    root.typeSwallow = viaKey || ""
+    typeField.forceActiveFocus()
+    Qt.callLater(function() { root.typeSwallow = "" })
+  }
+
+  // Programmatic clears of typeField must not be mirrored to the TV.
+  property bool typeSilent: false
+
+  function clearTypeField() {
+    root.typeSilent = true
+    typeField.text = ""
+    root.typeSilent = false
+    typeDebounce.stop()
+  }
+
+  function flushTyping() {
+    if (typeDebounce.running) {
+      typeDebounce.stop()
+      remote.sendText(typeField.text)
+    }
+  }
+
+  Timer {
+    id: typeDebounce
+    interval: 180
+    repeat: false
+    onTriggered: remote.sendText(typeField.text)
+  }
+
+  Connections {
+    target: remote
+    function onTextFieldFocused() {
+      root.clearTypeField()
+      if (root.opened) root.focusTyping()
+    }
+  }
+
   function submitIp() {
     var value = ipField.text.trim()
     if (value !== "") remote.connectFlow(value)
@@ -116,11 +191,17 @@ Panel {
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
+      // Without this the catcher's own handler eats h/j/k/l/x, Space and
+      // Enter before a focused text field sees them.
+      blocked: ipField.activeFocus || pinField.activeFocus || typeField.activeFocus
 
       Keys.priority: Keys.BeforeItem
       Keys.onPressed: function(event) {
-        if (root.isConnected && !ipField.activeFocus && !pinField.activeFocus) {
-          if (root.sendMappedKey(event)) {
+        if (root.isConnected && !keyCatcher.blocked) {
+          if (event.text === "/" || event.key === Qt.Key_T) {
+            root.focusTyping(event.text)
+            event.accepted = true
+          } else if (root.sendMappedKey(event)) {
             event.accepted = true
           }
         }
@@ -353,6 +434,42 @@ Panel {
             RemoteButton { width: remoteControls.colWidth; height: remoteControls.btnSize; text: "INFO"; onClicked: remote.sendKey("KEYCODE_INFO") }
           }
 
+          // ---------- Keyboard ----------
+          // Mirrors its content into the TV's focused text field as you type.
+          // Enter submits on the TV, Backspace on an empty box deletes on the
+          // TV, Esc hands the keyboard back to remote-control shortcuts.
+          TextField {
+            id: typeField
+            width: parent.width
+            foreground: root.bar.foreground
+            placeholderText: remote.youtubeSearchMode ? "Search " + root.appLabel(remote.currentApp) + " — Enter to run   ( / )"
+              : remote.imeActive ? "TV keyboard open — type here" : "Type on TV…   ( / )"
+            onTextChanged: {
+              if (root.typeSwallow !== "" && text === root.typeSwallow) {
+                root.typeSwallow = ""
+                root.clearTypeField()
+                return
+              }
+              if (!root.typeSilent) typeDebounce.restart()
+            }
+
+            Keys.onPressed: function(event) {
+              if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                root.flushTyping()
+                remote.submitText()
+                root.clearTypeField()
+                event.accepted = true
+              } else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                root.flushTyping()
+                keyCatcher.forceActiveFocus()
+                event.accepted = true
+              } else if (event.key === Qt.Key_Backspace && typeField.text === "") {
+                remote.sendKey("KEYCODE_DEL")
+                event.accepted = true
+              }
+            }
+          }
+
           Grid {
             width: parent.width
             columns: 4
@@ -384,16 +501,44 @@ Panel {
             RemoteButton { width: remoteControls.colWidth4; text: "BLUE"; foreground: "#61afef"; onClicked: remote.sendKey("KEYCODE_PROG_BLUE") }
           }
 
-          Row {
+          // youtube:// is claimed only by SmartTube; https youtube.com links go
+          // to the official app (set as the TV's default for youtube.com).
+          Grid {
             width: parent.width
-            spacing: Style.space(4)
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "YOUTUBE"; onClicked: remote.launchApp("https://www.youtube.com/") }
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "NETFLIX"; onClicked: remote.launchApp("https://www.netflix.com/title") }
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "PRIME"; onClicked: remote.launchApp("https://www.primevideo.com") }
-            AppChip { width: (parent.width - parent.spacing * 3) / 4; text: "SPOTIFY"; onClicked: remote.launchApp("https://open.spotify.com") }
+            columns: 3
+            rowSpacing: Style.space(4)
+            columnSpacing: Style.space(4)
+            AppChip { width: remoteControls.colWidth; text: "YOUTUBE"; onClicked: remote.launchApp("https://www.youtube.com/") }
+            AppChip { width: remoteControls.colWidth; text: "SMARTTUBE"; onClicked: remote.launchApp("youtube://www.youtube.com/") }
+            AppChip { width: remoteControls.colWidth; text: "NETFLIX"; onClicked: remote.launchApp("https://www.netflix.com/title") }
+            AppChip { width: remoteControls.colWidth; text: "PRIME"; onClicked: remote.launchApp("https://www.primevideo.com") }
+            AppChip { width: remoteControls.colWidth; text: "SPOTIFY"; onClicked: remote.launchApp("https://open.spotify.com") }
           }
 
           PanelSeparator { foreground: root.bar.foreground }
+
+          // Errors the TV/sidecar reports mid-session (cleared after a few seconds).
+          Text {
+            width: parent.width
+            visible: text !== ""
+            text: remote.errorMessage
+            color: "#e06c75"
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+          }
+
+          Text {
+            width: parent.width
+            visible: text !== ""
+            text: root.nowPlayingText()
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignHCenter
+          }
 
           Text {
             text: remote.ip + "  ·  Disconnect"
